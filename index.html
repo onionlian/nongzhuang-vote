@@ -19,9 +19,9 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="index,follow">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"濃妝投票所","url":"https://onininon.com/nongzhuang-vote/","applicationCategory":"GameApplication","operatingSystem":"Web","inLanguage":"zh-Hant-TW","description":"2026 縣市長選舉惡搞小遊戲：把名字和政見蓋起來，只看政黨、口號、外表、競選照。純屬惡搞，投票請認真看政見。","offers":{"@type":"Offer","price":"0","priceCurrency":"TWD"}}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Noto+Serif+TC:wght@700;900&display=swap">
+<!-- onininon 共用的同意橫幅（主站 /account/consent.js；本機、預覽沒有這個檔＝不載入分析與網路字型）。
+     Google Analytics 和 Google Fonts（Noto Sans/Serif TC）只在玩家同意後由下方的程式插入，同意前不連 Google。 -->
+<script src="/account/consent.js" async></script>
 <style>
 /* Layout: 選舉看板牆。紙白底、印刷黑、圈選章紅；四輪各自一面牆，最後開票 */
 :root{
@@ -32,8 +32,9 @@
   --ink-soft:#5b5649;
   --stamp:#c8102e;
   --warn:#ffd400;
-  --display:"Noto Serif TC","Songti TC","PMingLiU",serif;
-  --body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  /* Noto Sans/Serif TC 是同意後才從 Google Fonts 載入的網路字型；沒同意時用後面的系統中文字型 */
+  --display:"Noto Serif TC","Songti TC","STSong","PMingLiU","MingLiU","Noto Serif CJK TC","Source Han Serif TC",serif;
+  --body:"Noto Sans TC","PingFang TC","Heiti TC","Microsoft JhengHei","Noto Sans CJK TC","Source Han Sans TC",system-ui,sans-serif;
 }
 *{box-sizing:border-box}
 html,body{background:var(--paper);color:var(--ink)}
@@ -200,6 +201,9 @@ footer .report{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;bord
 footer .report p{margin:0;flex:1 1 260px}
 footer .report .btn{font-size:16px;padding:9px 14px}
 .grecaptcha-badge{visibility:hidden}
+footer .legal{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px}
+footer .legal button{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
+footer .legal [hidden]{display:none}
 .big-foot{font-family:var(--display);font-weight:900;font-size:22px;color:var(--stamp)}
 
 .gate{position:fixed;inset:0;z-index:20;background:rgba(22,20,15,.72);display:grid;place-items:center;
@@ -240,6 +244,7 @@ footer .report .btn{font-size:16px;padding:9px 14px}
       <p><strong>資料有錯、圖片怪怪的、網站壞掉？</strong>跟我們說，看到就修。也可以寫信到 <a href="mailto:hi@onininon.com">hi@onininon.com</a>。</p>
       <button type="button" class="btn btn--ghost" id="report" hidden>🐞 問題回報</button>
     </div>
+    <p class="legal"><a href="https://onininon.com/privacy/" target="_blank" rel="noopener">隱私權政策</a><button type="button" class="consent-link" hidden>Cookie／分析設定</button></p>
     <p class="recaptcha-note">投票統計用 reCAPTCHA 擋機器人，適用 Google <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">隱私權政策</a>與<a href="https://policies.google.com/terms" target="_blank" rel="noopener">服務條款</a>。</p>
   </div>
 </footer>
@@ -254,33 +259,73 @@ footer .report .btn{font-size:16px;padding:9px 14px}
 </div>
 
 <script>
-/* ===== Google Analytics（GA4，跟 onininon.com 其他頁面同一個資源）。只在正式網站送資料 ===== */
+/* ===== Google Analytics（GA4，跟 onininon.com 其他頁面同一個資源）＋ Google Fonts =====
+   只在正式網站，而且玩家在 onininon 共用的同意橫幅按「同意」之後才載入（/account/consent.js：
+   window.OniConsent = { state(), onGranted(fn), set(value), open() }，localStorage 鍵 oni.consent；
+   載入完成派送 oni-consent-ready、狀態改變派送 oni-consent；橫幅、GPC／DNT 都由它處理）。
+   同意前不連 googletagmanager／google-analytics／fonts.googleapis，track() 是空動作、事件直接丟掉。 */
 const GA_ID = "G-BR87MQ8BVD";
-const GA_ON = /^(www\.)?onininon\.com$/.test(location.hostname);
-if(GA_ON){
-  window.dataLayer = window.dataLayer || [];
-  window.gtag = function(){ dataLayer.push(arguments); };
-  gtag("js", new Date());
-  gtag("config", GA_ID, { send_page_view:false });
-  const s = document.createElement("script"); s.async = true; s.src = "https://www.googletagmanager.com/gtag/js?id=" + GA_ID; document.head.appendChild(s);
+const GA_ON = /^(www\.)?onininon\.com$/.test(location.hostname);   // 正式網站（也決定統計 API、問題回報）
+let gaGranted = false, gaLoaded = false, fontsLoaded = false, pvSent = false;
+function whenConsent(fn){ if(window.OniConsent) window.OniConsent.onGranted(fn); else window.addEventListener("oni-consent-ready", function(){ window.OniConsent.onGranted(fn); }, { once:true }); }
+function consentGranted(){
+  gaGranted = true; window["ga-disable-" + GA_ID] = false;
+  if(!fontsLoaded){
+    fontsLoaded = true;
+    const l = document.createElement("link"); l.rel = "stylesheet";
+    l.href = "https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Noto+Serif+TC:wght@700;900&display=swap";
+    document.head.appendChild(l);
+  }
+  if(!gaLoaded){
+    gaLoaded = true;
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function(){ dataLayer.push(arguments); };
+    gtag("js", new Date());
+    gtag("config", GA_ID, { send_page_view:false });
+    const s = document.createElement("script"); s.async = true; s.src = "https://www.googletagmanager.com/gtag/js?id=" + GA_ID; document.head.appendChild(s);
+    // 同意當下正在看的這一頁（同意前的其他事件不補送）；開頁時就已同意的話，route() 自己會送，不重複
+    setTimeout(()=>{ if(!pvSent) pageView(); }, 0);
+  }
 }
-/* ===== reCAPTCHA v3（隱形，沒有勾選框）：只在正式站載入，開票送統計時取 token，Worker 驗證分數 =====
+if(GA_ON){
+  whenConsent(consentGranted);
+  // 之後撤回：不再送（這頁已載入的網路字型留到下次開頁）
+  window.addEventListener("oni-consent", function(){
+    if(window.OniConsent && window.OniConsent.state() === "granted") consentGranted();
+    else { gaGranted = false; window["ga-disable-" + GA_ID] = true; }
+  });
+}
+/* 頁尾「Cookie／分析設定」：有同意介面才出現，按了重開同意橫幅 */
+function showConsentLink(){
+  if(!window.OniConsent) return;
+  document.querySelectorAll(".consent-link").forEach(b=>{ b.hidden = false; b.onclick = ()=>window.OniConsent.open(); });
+}
+if(window.OniConsent) showConsentLink(); else window.addEventListener("oni-consent-ready", showConsentLink, { once:true });
+/* ===== reCAPTCHA v3（隱形，沒有勾選框）：防灌票的安全機制，不走同意；但不在一進頁面就載入，
+   只在開票、要送出統計的那一刻才載入 api.js 並取 token，Worker 驗證分數。只在正式站。
    site key 是公開的；secret 在 Worker（wrangler secret put RECAPTCHA_SECRET）。右下角徽章用 CSS 藏起來，頁尾有 Google 規定的說明文字。 */
 const RECAPTCHA_SITE_KEY = "6Leb6hIuAAAAAEHIeRNKcT22OhPJSjxhdkFdVJay";
 const RECAPTCHA_ON = GA_ON && !!RECAPTCHA_SITE_KEY;
-if(RECAPTCHA_ON){
-  const s = document.createElement("script"); s.async = true; s.src = "https://www.google.com/recaptcha/api.js?render=" + encodeURIComponent(RECAPTCHA_SITE_KEY); document.head.appendChild(s);
+let recaptchaScript = null;
+function loadRecaptcha(){
+  if(recaptchaScript || window.grecaptcha) return;
+  recaptchaScript = document.createElement("script"); recaptchaScript.async = true;
+  recaptchaScript.src = "https://www.google.com/recaptcha/api.js?render=" + encodeURIComponent(RECAPTCHA_SITE_KEY);
+  recaptchaScript.onerror = ()=>{ recaptchaScript = null; };   // 下一局再試
+  document.head.appendChild(recaptchaScript);
 }
-/* 取不到（擋廣告外掛、載入失敗、逾時）就回 ""，Worker 會拒收這票，但不影響遊戲和讀統計 */
+/* 取不到（擋廣告外掛、載入失敗、逾時）就回 ""，Worker 會拒收這票，但不影響遊戲和讀統計。
+   現在要先下載 api.js，所以等久一點（8 秒；原本頁面一開就載，只等 5 秒） */
 function recaptchaToken(action){
   if(!RECAPTCHA_ON) return Promise.resolve("");
+  loadRecaptcha();
   return new Promise(resolve=>{
-    const timer = setTimeout(()=>resolve(""), 5000);
+    const timer = setTimeout(()=>resolve(""), 8000);
     const done = t=>{ clearTimeout(timer); resolve(t||""); };
     const run = ()=>{ try{ grecaptcha.ready(()=>grecaptcha.execute(RECAPTCHA_SITE_KEY,{action}).then(done,()=>done(""))); }catch(e){ done(""); } };
     if(window.grecaptcha && grecaptcha.ready) return run();
     let tries = 0;
-    const wait = setInterval(()=>{ if(window.grecaptcha && grecaptcha.ready){ clearInterval(wait); run(); } else if(++tries>45){ clearInterval(wait); done(""); } }, 100);
+    const wait = setInterval(()=>{ if(window.grecaptcha && grecaptcha.ready){ clearInterval(wait); run(); } else if(++tries>75){ clearInterval(wait); done(""); } }, 100);
   });
 }
 /* 問題回報：onininon.com 全站共用的回饋視窗（/account/oni.js，進同一份 Google 表單，遊戲欄 nongzhuang-vote）。
@@ -303,8 +348,8 @@ if(GA_ON){
   };
   document.head.appendChild(s);
 }
-function track(name, params){ try{ if(GA_ON && window.gtag) gtag("event", name, params||{}); }catch(e){} }
-function pageView(){ track("page_view", { page_title:document.title, page_location:location.href, page_path:location.pathname }); }
+function track(name, params){ try{ if(GA_ON && gaGranted && window.gtag) gtag("event", name, params||{}); }catch(e){} }
+function pageView(){ if(gaGranted) pvSent = true; track("page_view", { page_title:document.title, page_location:location.href, page_path:location.pathname }); }
 
 const PARTY = {
   "中國國民黨": {c:"#1a3f9c", t:"#fff"},
@@ -460,7 +505,7 @@ function figure(c, d, r, scale){
     <path d="M114,96 Q118,58 150,58 Q184,58 186,96 Q170,80 150,82 Q128,82 114,96 Z" fill="${hair}"/>
     <g transform="rotate(-4 150 104)">
       <rect x="104" y="72" width="92" height="68" fill="#16140f"/>
-      <text x="150" y="112" text-anchor="middle" font-size="15" font-weight="900" fill="#fff" font-family="Noto Sans TC, sans-serif">頭部已遮</text>
+      <text x="150" y="112" text-anchor="middle" font-size="15" font-weight="900" fill="#fff" font-family="Noto Sans TC, PingFang TC, Microsoft JhengHei, Noto Sans CJK TC, sans-serif">頭部已遮</text>
     </g>
   </g>`;
 }
@@ -493,9 +538,9 @@ function posterArt(c, d){
   const figY = layout===1?92:56;
   const word = ["凍蒜","拜託","衝衝衝","做伙拚","一定贏"][Math.floor(r()*5)];
   const text = layout===1
-    ? `<rect x="0" y="${bandY}" width="300" height="62" fill="#fff"/><text x="150" y="${bandY+43}" text-anchor="middle" font-size="34" font-weight="900" fill="${p.c}" font-family="Noto Serif TC, serif">▇▇▇</text>`
-    : `<rect x="0" y="${bandY}" width="300" height="${400-bandY}" fill="#fff"/><text x="22" y="${bandY+46}" font-size="36" font-weight="900" fill="${p.c}" font-family="Noto Serif TC, serif">▇▇▇</text><text x="22" y="${bandY+76}" font-size="15" font-weight="700" fill="#16140f" font-family="Noto Sans TC, sans-serif">（名字和口號都遮掉了）</text>`;
-  const sticker = `<g transform="rotate(12 238 ${layout===1?352:66})"><rect x="196" y="${layout===1?332:46}" width="86" height="40" rx="4" fill="#ffd400" stroke="#16140f" stroke-width="3"/><text x="239" y="${layout===1?359:73}" text-anchor="middle" font-size="19" font-weight="900" fill="#16140f" font-family="Noto Sans TC, sans-serif">${word}</text></g>`;
+    ? `<rect x="0" y="${bandY}" width="300" height="62" fill="#fff"/><text x="150" y="${bandY+43}" text-anchor="middle" font-size="34" font-weight="900" fill="${p.c}" font-family="Noto Serif TC, Songti TC, PMingLiU, Noto Serif CJK TC, serif">▇▇▇</text>`
+    : `<rect x="0" y="${bandY}" width="300" height="${400-bandY}" fill="#fff"/><text x="22" y="${bandY+46}" font-size="36" font-weight="900" fill="${p.c}" font-family="Noto Serif TC, Songti TC, PMingLiU, Noto Serif CJK TC, serif">▇▇▇</text><text x="22" y="${bandY+76}" font-size="15" font-weight="700" fill="#16140f" font-family="Noto Sans TC, PingFang TC, Microsoft JhengHei, Noto Sans CJK TC, sans-serif">（名字和口號都遮掉了）</text>`;
+  const sticker = `<g transform="rotate(12 238 ${layout===1?352:66})"><rect x="196" y="${layout===1?332:46}" width="86" height="40" rx="4" fill="#ffd400" stroke="#16140f" stroke-width="3"/><text x="239" y="${layout===1?359:73}" text-anchor="middle" font-size="19" font-weight="900" fill="#16140f" font-family="Noto Sans TC, PingFang TC, Microsoft JhengHei, Noto Sans CJK TC, sans-serif">${word}</text></g>`;
   return `<svg class="art" viewBox="0 0 300 400" role="img" aria-label="原創插畫：競選看板">
     ${bg}<g transform="translate(0,${figY})">${figure(c,d,r,.84)}</g>${text}${sticker}
     <rect x="1.5" y="1.5" width="297" height="397" fill="none" stroke="#16140f" stroke-width="3"/>
