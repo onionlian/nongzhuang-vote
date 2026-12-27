@@ -569,6 +569,8 @@ function setMeta(title, desc, url){
   const m=(sel,attr,val)=>{ const el=document.querySelector(sel); if(el) el.setAttribute(attr,val); };
   m('meta[name="description"]',"content",desc); m('meta[property="og:title"]',"content",title);
   m('meta[property="og:description"]',"content",desc); m('meta[property="og:url"]',"content",url); m('link[rel="canonical"]',"href",url);
+  // 縣市頁內容幾乎一樣，只讓主頁被收錄（同 scripts/build-pages.mjs）；預覽頁維持 noindex,nofollow
+  if(!/nofollow/.test(document.querySelector('meta[name="robots"]')?.content||"")) m('meta[name="robots"]',"content",/\/nongzhuang-vote\/$/.test(url)?"index,follow":"noindex,follow");
 }
 const countyDesc = d => `2026 ${d.name}長選舉惡搞小遊戲：把名字和政見蓋起來，只看政黨、口號、外表、競選照，選出你的${d.name}長。純屬惡搞，投票請認真看政見。`;
 

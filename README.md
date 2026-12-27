@@ -7,6 +7,10 @@
 - `img/`：外表與競選照，檔名 `{縣市}-{號次}-look.webp`、`{縣市}-{號次}-poster.webp`；競選照輪替版加 `-2`，並在 `index.html` 的 `POSTER_ALTS` 登記
 - `worker/index.js`：統計 API（D1 資料庫 `nongzhuang-vote`）
 
+## 搜尋收錄
+
+只有主頁給搜尋引擎收錄。22 個縣市頁內容幾乎一樣，建置時設成 `noindex,follow`、不放進 sitemap（2026-12-27，AdSense「缺乏價值的內容」改善）；網址和分享預覽照常能用。
+
 ## 統計
 
 - 每局開票時送出四輪選擇，只存加總票數，不存個人資料。

@@ -1,4 +1,5 @@
-// 每個縣市產生自己的網址 /nongzhuang-vote/<縣市>/（SEO 與分享預覽用），內容同 index.html，只換 title、description、canonical、og。
+// 每個縣市產生自己的網址 /nongzhuang-vote/<縣市>/（分享預覽用），內容同 index.html，只換 title、description、canonical、og。
+// 22 頁的內容幾乎一樣，對搜尋引擎是重複頁：一律 noindex，也不放進 sitemap，只讓主頁被收錄。
 // 用法：node scripts/build-pages.mjs <輸出資料夾>（cf-deploy.sh 會帶 cf-dist/nongzhuang-vote）
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 const out = process.argv[2] || 'cf-dist/nongzhuang-vote';
@@ -19,10 +20,11 @@ for (const c of counties) {
   p = sub(p, /<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${esc(title)}">`);
   p = sub(p, /<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${esc(desc)}">`);
   p = sub(p, /<meta property="og:url" content="[^"]*">/, `<meta property="og:url" content="${url}">`);
+  p = sub(p, /<meta name="robots" content="[^"]*">/, '<meta name="robots" content="noindex,follow">');
   mkdirSync(`${out}/${c.id}`, { recursive: true });
   writeFileSync(`${out}/${c.id}/index.html`, p);
 }
 const today = new Date().toISOString().slice(0, 10);
-const urls = [ORIGIN, ...counties.map(c => `${ORIGIN}${c.id}/`)];
+const urls = [ORIGIN];
 writeFileSync(`${out}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `  <url><loc>${u}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`);
-console.log(`wrote ${counties.length} county pages + sitemap.xml`);
+console.log(`wrote ${counties.length} county pages (noindex) + sitemap.xml`);
